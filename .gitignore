@@ -1,0 +1,21 @@
+# Derived artefacts — all reproducible with `uv run mylaw build-all`
+# (comments must be on their own line — git has no inline comments)
+# ~50MB of Act PDFs from the AGC portal
+data/raw/
+# FAISS vectors, BM25 pickle, citation graph
+data/indexes/
+# sections.jsonl, chunks.jsonl, eval results
+data/processed/
+# harvested catalogue
+data/catalogue/
+
+# The catalogue is small and useful to keep for reference; uncomment to track:
+# !data/catalogue/corpus.jsonl
+
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+.env

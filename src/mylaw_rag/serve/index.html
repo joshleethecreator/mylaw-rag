@@ -1,0 +1,444 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Laws of Malaysia — RAG</title>
+<style>
+  :root {
+    --bg:#0f1115; --panel:#171a21; --panel2:#1e222b; --line:#2a2f3a;
+    --fg:#e6e9ef; --dim:#98a0b0; --accent:#7aa2f7; --graph:#bb9af7;
+    --gold:#e0af68; --ok:#9ece6a; --warn:#f7768e; --mark:rgba(224,175,104,.28);
+  }
+  @media (prefers-color-scheme: light) {
+    :root {
+      --bg:#f6f7f9; --panel:#fff; --panel2:#f0f2f5; --line:#dfe3ea;
+      --fg:#1a1d23; --dim:#5c6472; --accent:#2f5fd0; --graph:#7c4dcc;
+      --gold:#9a6b12; --ok:#2f7a2f; --warn:#c02a44; --mark:rgba(224,175,104,.45);
+    }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);
+       font:15px/1.55 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  header{padding:20px 24px;border-bottom:1px solid var(--line);background:var(--panel);
+         display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+  h1{margin:0;font-size:17px;font-weight:650;letter-spacing:-.01em}
+  h1 span{color:var(--dim);font-weight:400}
+  #stats{font-size:12px;color:var(--dim);font-variant-numeric:tabular-nums}
+  main{max-width:980px;margin:0 auto;padding:24px}
+  .askbox{display:flex;gap:10px;margin-bottom:12px}
+  input[type=text]{flex:1;padding:13px 15px;font-size:15px;border-radius:9px;
+    border:1px solid var(--line);background:var(--panel);color:var(--fg)}
+  input[type=text]:focus{outline:2px solid var(--accent);outline-offset:-1px;border-color:transparent}
+  button{padding:13px 22px;font-size:15px;font-weight:600;border-radius:9px;border:0;
+    background:var(--accent);color:#fff;cursor:pointer}
+  button:disabled{opacity:.5;cursor:not-allowed}
+  .opts{display:flex;gap:18px;flex-wrap:wrap;font-size:13px;color:var(--dim);margin-bottom:20px}
+  .opts label{display:flex;gap:6px;align-items:center;cursor:pointer}
+  .examples{margin-bottom:22px}
+  .examples div{font-size:12px;color:var(--dim);margin-bottom:7px;text-transform:uppercase;letter-spacing:.06em}
+  .chip{display:inline-block;padding:6px 11px;margin:0 6px 6px 0;font-size:13px;
+    background:var(--panel2);border:1px solid var(--line);border-radius:20px;cursor:pointer;color:var(--fg)}
+  .chip:hover{border-color:var(--accent);color:var(--accent)}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;
+    padding:20px;margin-bottom:18px}
+  .card h2{margin:0 0 14px;font-size:13px;text-transform:uppercase;letter-spacing:.07em;color:var(--dim)}
+  #answer{white-space:pre-wrap;line-height:1.7}
+  #answer strong{color:var(--fg)}
+
+  /* --- inline source markers, NotebookLM style --- */
+  .src{display:inline-flex;align-items:center;justify-content:center;min-width:19px;height:19px;
+    padding:0 5px;margin:0 2px;font-size:11.5px;font-weight:700;border-radius:5px;cursor:pointer;
+    background:color-mix(in srgb,var(--accent) 18%,transparent);color:var(--accent);
+    border:1px solid color-mix(in srgb,var(--accent) 40%,transparent);
+    vertical-align:1px;font-variant-numeric:tabular-nums;line-height:1}
+  .src:hover{background:var(--accent);color:#fff}
+  .src.dead{background:none;color:var(--dim);border-color:var(--line);cursor:default}
+  .src.dead:hover{background:none;color:var(--dim)}
+  .ref{color:var(--accent);cursor:pointer;text-decoration:underline;
+    text-decoration-style:dotted;text-underline-offset:2px}
+  .ref:hover{text-decoration-style:solid}
+
+  .prov{border-top:1px solid var(--line);padding:15px 0;display:flex;gap:12px}
+  .prov:first-of-type{border-top:0;padding-top:0}
+  .num{flex:0 0 24px;height:24px;border-radius:6px;background:var(--panel2);
+    border:1px solid var(--line);color:var(--dim);font-size:12px;font-weight:700;
+    display:flex;align-items:center;justify-content:center;margin-top:1px}
+  .body{flex:1;min-width:0}
+  .cite{font-weight:650;color:var(--accent);font-size:14px;background:none;border:0;padding:0;
+    cursor:pointer;text-align:left;font-family:inherit}
+  .cite:hover{text-decoration:underline}
+  .head{margin:3px 0 5px}
+  .meta{font-size:12px;color:var(--dim);font-variant-numeric:tabular-nums}
+  .badge{display:inline-block;font-size:10.5px;padding:2px 7px;border-radius:5px;
+    margin-left:7px;font-weight:650;letter-spacing:.03em;vertical-align:1px}
+  .b-graph{background:color-mix(in srgb,var(--graph) 20%,transparent);color:var(--graph);
+    border:1px solid color-mix(in srgb,var(--graph) 40%,transparent)}
+  .b-auth{background:color-mix(in srgb,var(--gold) 18%,transparent);color:var(--gold);
+    border:1px solid color-mix(in srgb,var(--gold) 38%,transparent)}
+  .txt{margin-top:9px;font-size:13.5px;color:var(--dim);white-space:pre-wrap;
+    max-height:120px;overflow:hidden;position:relative;cursor:pointer;
+    border-left:2px solid var(--line);padding-left:12px}
+  .txt.open{max-height:none}
+  .txt:not(.open)::after{content:"";position:absolute;bottom:0;left:0;right:0;height:42px;
+    background:linear-gradient(transparent,var(--panel))}
+  .viewbtn{margin-top:9px;font-size:12.5px;font-weight:600;padding:5px 11px;border-radius:7px;
+    background:var(--panel2);border:1px solid var(--line);color:var(--fg);cursor:pointer}
+  .viewbtn:hover{border-color:var(--accent);color:var(--accent)}
+  .status{color:var(--dim);font-size:14px;padding:8px 0}
+  .err{color:var(--warn);font-size:13.5px;background:color-mix(in srgb,var(--warn) 10%,transparent);
+    padding:11px 14px;border-radius:8px;border:1px solid color-mix(in srgb,var(--warn) 30%,transparent)}
+  .disclaimer{font-size:12px;color:var(--dim);border-top:1px solid var(--line);
+    padding-top:14px;margin-top:8px}
+  .spin{display:inline-block;width:13px;height:13px;border:2px solid var(--line);
+    border-top-color:var(--accent);border-radius:50%;animation:s .7s linear infinite;
+    vertical-align:-2px;margin-right:8px}
+  @keyframes s{to{transform:rotate(360deg)}}
+
+  /* --- source drawer --- */
+  #scrim{position:fixed;inset:0;background:rgba(0,0,0,.5);opacity:0;pointer-events:none;
+    transition:opacity .18s;z-index:40}
+  #scrim.on{opacity:1;pointer-events:auto}
+  #drawer{position:fixed;top:0;right:0;bottom:0;width:min(820px,100%);z-index:50;
+    background:var(--panel);border-left:1px solid var(--line);
+    transform:translateX(100%);transition:transform .22s cubic-bezier(.3,.8,.3,1);
+    display:flex;flex-direction:column}
+  #drawer.on{transform:none}
+  .dhead{padding:16px 20px;border-bottom:1px solid var(--line);display:flex;
+    justify-content:space-between;align-items:flex-start;gap:14px}
+  .dhead .t{font-weight:650;font-size:15px}
+  .dhead .s{font-size:12px;color:var(--dim);margin-top:3px;font-variant-numeric:tabular-nums}
+  .x{background:none;border:0;color:var(--dim);font-size:24px;cursor:pointer;padding:0 4px;line-height:1}
+  .x:hover{color:var(--fg)}
+  .tabs{display:flex;gap:6px;padding:12px 20px 0}
+  .tab{font-size:13px;font-weight:600;padding:7px 13px;border-radius:8px 8px 0 0;cursor:pointer;
+    background:none;border:1px solid transparent;color:var(--dim)}
+  .tab.on{background:var(--panel2);border-color:var(--line);border-bottom-color:var(--panel2);color:var(--fg)}
+  .dbody{flex:1;overflow-y:auto;padding:18px 20px 40px;background:var(--panel2)}
+  .pageimg{width:100%;display:block;margin:0 auto 16px;border:1px solid var(--line);
+    border-radius:8px;background:#fff}
+  .pagelbl{font-size:11.5px;color:var(--dim);text-transform:uppercase;letter-spacing:.06em;
+    margin:0 0 6px;font-variant-numeric:tabular-nums}
+  .secttext{white-space:pre-wrap;font-size:14px;line-height:1.65;
+    font-family:ui-serif,Georgia,"Times New Roman",serif}
+  .secttext mark{background:var(--mark);color:inherit;border-radius:3px;padding:1px 0}
+  .note{font-size:12.5px;color:var(--dim);background:var(--panel);border:1px solid var(--line);
+    border-radius:8px;padding:10px 13px;margin-bottom:14px}
+  .dfoot{padding:11px 20px;border-top:1px solid var(--line);font-size:12.5px;
+    display:flex;gap:16px;flex-wrap:wrap;align-items:center}
+  .dfoot a{color:var(--accent);text-decoration:none}
+  .dfoot a:hover{text-decoration:underline}
+</style>
+</head>
+<body>
+<header>
+  <h1>Laws of Malaysia <span>· graph-aware retrieval</span></h1>
+  <div id="stats">loading…</div>
+</header>
+
+<main>
+  <div class="askbox">
+    <input type="text" id="q" placeholder="Ask about Malaysian federal law…" autofocus>
+    <button id="go">Ask</button>
+  </div>
+  <div class="opts">
+    <label><input type="checkbox" id="gen" checked> generate answer</label>
+    <label><input type="checkbox" id="rerank" checked> cross-encoder rerank</label>
+    <label><input type="checkbox" id="graph" checked> citation-graph expansion</label>
+    <label>top-k <input type="number" id="k" value="8" min="3" max="20"
+      style="width:52px;padding:3px 6px;border-radius:5px;border:1px solid var(--line);
+             background:var(--panel);color:var(--fg)"></label>
+  </div>
+
+  <div class="examples">
+    <div>Try</div>
+    <span class="chip">Is a bank officer allowed to tell a customer a suspicious transaction report was filed?</span>
+    <span class="chip">Can a company pay a dividend if it is insolvent?</span>
+    <span class="chip">What is the punishment for criminal breach of trust?</span>
+    <span class="chip">How much notice must be given to terminate a contract of service?</span>
+    <span class="chip">Apakah hukuman bagi kesalahan pecah amanah jenayah?</span>
+    <span class="chip">Is unauthorised access to a computer an offence?</span>
+  </div>
+
+  <div id="out"></div>
+</main>
+
+<div id="scrim"></div>
+<aside id="drawer" aria-hidden="true">
+  <div class="dhead">
+    <div><div class="t" id="dtitle"></div><div class="s" id="dsub"></div></div>
+    <button class="x" id="dclose" title="Close (Esc)">×</button>
+  </div>
+  <div class="tabs">
+    <button class="tab on" data-tab="pdf">Source page</button>
+    <button class="tab" data-tab="text">Full section</button>
+  </div>
+  <div class="dbody" id="dbody"></div>
+  <div class="dfoot" id="dfoot"></div>
+</aside>
+
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => (s??"").replace(/[&<>"]/g, c =>
+  ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+let PROVS = [];      // current result set, in display order
+let CURRENT = null;  // source payload open in the drawer
+let TAB = 'pdf';
+
+fetch('/api/health').then(r=>r.json()).then(h=>{
+  $('#stats').textContent =
+    `${h.acts} Acts · ${h.chunks.toLocaleString()} chunks · ${h.edges.toLocaleString()} citation edges · `
+    + (h.llm_configured ? h.llm_model : 'no LLM key — retrieval only');
+  if (!h.llm_configured) { $('#gen').checked = false; $('#gen').disabled = true; }
+});
+
+document.querySelectorAll('.chip').forEach(c =>
+  c.onclick = () => { $('#q').value = c.textContent.trim(); run(); });
+
+$('#go').onclick = run;
+$('#q').addEventListener('keydown', e => { if (e.key === 'Enter') run(); });
+
+async function run() {
+  const question = $('#q').value.trim();
+  if (!question) return;
+  closeDrawer();
+  $('#go').disabled = true;
+  const wantGen = $('#gen').checked;
+  $('#out').innerHTML = `<div class="status"><span class="spin"></span>`
+    + (wantGen ? 'retrieving, reranking, then generating…' : 'retrieving and reranking…')
+    + ` <span style="opacity:.6">(the cross-encoder takes ~8s on CPU)</span></div>`;
+
+  try {
+    const res = await fetch('/api/ask', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({
+        question, k:+$('#k').value, generate:wantGen,
+        use_graph:$('#graph').checked, use_rerank:$('#rerank').checked })
+    });
+    render(await res.json());
+  } catch (e) {
+    $('#out').innerHTML = `<div class="err">Request failed: ${esc(e.message)}</div>`;
+  }
+  $('#go').disabled = false;
+}
+
+function render(d) {
+  PROVS = d.provisions;
+  let html = '';
+
+  if (d.answer) {
+    html += `<div class="card"><h2>Answer <span style="text-transform:none;letter-spacing:0">`
+         + `· ${esc(d.llm_model||'')}</span></h2><div id="answer">${fmt(d.answer)}</div>`
+         + `<div class="disclaimer">Every citation above is clickable — it opens the `
+         + `provision at the page it was read from. Primary legislation only; `
+         + `no case law, no subsidiary legislation. Not legal advice.</div></div>`;
+  }
+  if (d.answer_error) {
+    html += `<div class="card"><div class="err">Generation failed: ${esc(d.answer_error)}`
+         + `</div></div>`;
+  }
+
+  const ng = d.provisions.filter(p=>p.via_graph).length;
+  html += `<div class="card"><h2>Sources · ${d.provisions.length} provisions`
+       + (ng ? ` <span style="color:var(--graph)">(${ng} via citation graph)</span>` : '')
+       + `</h2>`;
+
+  d.provisions.forEach((p, i) => {
+    html += `<div class="prov"><div class="num">${i+1}</div><div class="body">
+      <div><button class="cite" onclick="openSource(${i})">${esc(p.citation)}</button>
+        ${p.via_graph ? `<span class="badge b-graph" title="${esc(p.graph_reason||'')}">VIA GRAPH</span>` : ''}
+        ${p.authority >= 0.5 ? `<span class="badge b-auth">HIGH AUTHORITY ${p.authority}</span>` : ''}
+      </div>
+      <div class="head">${esc(p.heading || '(no marginal note)')}</div>
+      <div class="meta">${esc(p.act_title)}${p.part ? ' · '+esc(p.part) : ''}
+        · as at ${esc(p.as_at||'?')} · score ${p.score} · via ${esc(p.origin.join(', '))}</div>
+      <div class="txt" onclick="this.classList.toggle('open')">${esc(p.text)}</div>
+      <button class="viewbtn" onclick="openSource(${i})">View in the PDF →</button>
+    </div></div>`;
+  });
+  html += `</div>`;
+
+  const t = d.timings_ms || {};
+  html += `<div class="status">${Object.entries(t).filter(([k,v])=>v>0)
+    .map(([k,v])=>`${k} ${v}ms`).join(' · ')} · total ${d.total_ms}ms</div>`;
+
+  $('#out').innerHTML = html;
+}
+
+/* Make every citation in the answer clickable.
+
+   The model emits two kinds, and only one is self-contained:
+
+     [Act 777 s. 132]   — explicit, carries its own Act number
+     "section 132(3)"   — prose, and far more common in the body text
+
+   A bare "section 132" only means something relative to the Act under
+   discussion, so the Act in scope is tracked while scanning left to right,
+   updated by any Act title or Act number the model mentions. Where that
+   resolves to a retrieved provision, the reference becomes a link to the page
+   it came from.
+
+   Nothing is linked on a guess. If the tracked Act has no such section, the
+   reference is linked only when exactly one retrieved provision carries that
+   section number; otherwise it is left as plain text. And a bracketed citation
+   naming a provision that was never retrieved is rendered visibly dead rather
+   than pointed at something plausible — the model citing outside its evidence
+   is precisely the failure the reader needs to see. */
+
+const reEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+function resolveRef(sectionNo, actNo) {
+  const want = sectionNo.toUpperCase();
+  const same = (p, a) => p.act_no === a && (p.section_no||'').toUpperCase() === want;
+
+  let i = PROVS.findIndex(p => same(p, actNo));
+  if (i >= 0) return i;
+
+  // Not in the Act we think we are in. Accept it only if it is unambiguous
+  // across everything retrieved.
+  const hits = PROVS.map((p, j) => [p, j])
+                    .filter(([p]) => (p.section_no||'').toUpperCase() === want);
+  return hits.length === 1 ? hits[0][1] : -1;
+}
+
+function linkSectionList(list, actNo) {
+  return list.replace(/(\d+[A-Za-z]*)((?:\([^)]{1,4}\))*)/g, (m, num, subs) => {
+    const i = resolveRef(num, actNo);
+    // The reference text itself becomes the link. A numbered chip as well would
+    // put one on nearly every clause; the chip is reserved for the model's
+    // explicit [Act n s. m] citations, where there is no prose to underline.
+    return i < 0 ? m
+      : `<a class="ref" onclick="openSource(${i})" title="${esc(PROVS[i].citation)} — click to open the page">${num}${subs}</a>`;
+  });
+}
+
+function fmt(s) {
+  const html = esc(s).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+  if (!PROVS.length) return html;
+
+  const titles = new Map();  // lower-cased Act title -> Act number
+  for (const p of PROVS) titles.set(p.act_title.toLowerCase(), p.act_no);
+  const titleAlt = [...titles.keys()].sort((a,b) => b.length - a.length)
+                     .map(reEsc).join('|') || '(?!)';
+
+  let act = PROVS[0].act_no;  // the corpus the answer opens on
+
+  const RE = new RegExp(
+    // Asked for citations inline, the model writes the subsections in too:
+    // "[Act 777 s. 132(2), (3)]". Only the section number identifies the
+    // provision, so everything after it is captured and shown, not matched on.
+      '\\[Act\\s+(A?\\d+[A-Za-z]*)\\s*,?\\s*s(?:ection|\\.)?\\s*(\\d+[A-Za-z]*)([^\\]]*)\\]'
+    + '|\\bAct\\s+(A?\\d+[A-Za-z]*)\\b'
+    + '|(' + titleAlt + ')'
+    + '|\\b(sections?|seksyen)\\s+'
+    + '([\\dA-Za-z]+(?:\\([^)]{1,4}\\))*'
+    + '(?:\\s*(?:,|and|dan|to|hingga)\\s*[\\dA-Za-z]+(?:\\([^)]{1,4}\\))*)*)',
+    'gi');
+
+  return html.replace(RE, (m, bAct, bSec, bSub, actNo, title, word, list) => {
+    if (bAct) {
+      act = bAct;
+      const i = resolveRef(bSec, bAct);
+      const sub = (bSub || '').trim();
+      return i >= 0
+        ? `<a class="ref" onclick="openSource(${i})" title="${esc(PROVS[i].citation)} — click to open the page">s. ${bSec}${sub}</a>`
+          + `<span class="src" onclick="openSource(${i})" title="${esc(PROVS[i].citation)}">${i+1}</span>`
+        : `<span class="src dead" title="cited by the model but not among the retrieved sources">${m}</span>`;
+    }
+    if (actNo) { act = actNo; return m; }
+    if (title) { act = titles.get(title.toLowerCase()) || act; return m; }
+    if (word)  { return word + ' ' + linkSectionList(list, act); }
+    return m;
+  });
+}
+
+/* ---------------- source drawer ---------------- */
+
+async function openSource(i) {
+  const p = PROVS[i];
+  if (!p) return;
+  $('#drawer').classList.add('on'); $('#scrim').classList.add('on');
+  $('#drawer').setAttribute('aria-hidden','false');
+  $('#dtitle').textContent = p.citation;
+  $('#dsub').textContent = `source ${i+1} · loading…`;
+  $('#dbody').innerHTML = `<div class="status"><span class="spin"></span>locating in the PDF…</div>`;
+  $('#dfoot').innerHTML = '';
+
+  try {
+    const r = await fetch('/api/source?chunk_id=' + encodeURIComponent(p.chunk_id));
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    CURRENT = await r.json(); CURRENT._n = i + 1;
+    drawDrawer();
+  } catch (e) {
+    $('#dbody').innerHTML = `<div class="err">Could not load the source: ${esc(e.message)}</div>`;
+  }
+}
+
+function drawDrawer() {
+  const d = CURRENT;
+  const part = d.part ? d.part + ' · ' : '';
+  $('#dsub').textContent =
+    `source ${d._n} · ${d.heading || 'no marginal note'} · ${part}as at ${d.as_at || '?'}`
+    + (d.n_chunks_in_unit > 1 ? ` · extract ${d.seq+1} of ${d.n_chunks_in_unit}` : '');
+
+  document.querySelectorAll('.tab').forEach(t =>
+    t.classList.toggle('on', t.dataset.tab === TAB));
+
+  let html = '';
+  if (TAB === 'pdf') {
+    if (!d.pages.length) {
+      html = `<div class="err">No local PDF for Act ${esc(d.act_no)}.</div>`;
+    } else {
+      html += d.located
+        ? `<div class="note">Highlighted: the exact words handed to the model, located
+             on the page by word-sequence match. Page ${d.pages[0]+1}
+             ${d.pages.length>1 ? '–'+(d.pages[d.pages.length-1]+1) : ''} of ${d.n_pages}.</div>`
+        : `<div class="note">The page this provision starts on. The highlight could not be
+             anchored here — the extracted text differs too much from the printed
+             glyphs (usually a table or a scanned insert).</div>`;
+      for (const pg of d.pages) {
+        html += `<div class="pagelbl">PDF page ${pg+1}</div>`
+             +  `<img class="pageimg" loading="lazy" alt="Page ${pg+1}"
+                   src="/api/page.png?chunk_id=${encodeURIComponent(d.chunk_id)}&page=${pg}">`;
+      }
+    }
+  } else {
+    html = `<div class="note">The whole of section ${esc(d.section_no)}, with the retrieved
+              extract marked. The model only saw the marked part.</div>`
+         + `<div class="secttext">${markExtract(d.section_text, d.chunk_text)}</div>`;
+  }
+  $('#dbody').innerHTML = html;
+
+  $('#dfoot').innerHTML =
+    `<a href="/api/pdf/${encodeURIComponent(d.act_no)}#page=${(d.pages[0]||0)+1}"
+        target="_blank" rel="noopener">Open the full PDF ↗</a>`
+    + (d.agc_url ? `<a href="${esc(d.agc_url)}" target="_blank" rel="noopener">
+         Original on lom.agc.gov.my ↗</a>` : '')
+    + `<span style="color:var(--dim)">Act ${esc(d.act_no)} · ${esc(d.act_title)}</span>`;
+}
+
+/* The chunk is a slice of the section text, except that chunks after the first
+   carry a synthetic "[lead …]" prefix that appears nowhere in the section. */
+function markExtract(section, chunk) {
+  const piece = chunk.replace(/^\[[\s\S]*?…\]\s*/, '').trim();
+  const at = section.indexOf(piece);
+  if (at < 0 || !piece) return esc(section);
+  return esc(section.slice(0, at))
+       + '<mark>' + esc(section.slice(at, at + piece.length)) + '</mark>'
+       + esc(section.slice(at + piece.length));
+}
+
+document.querySelectorAll('.tab').forEach(t =>
+  t.onclick = () => { TAB = t.dataset.tab; if (CURRENT) drawDrawer(); });
+
+function closeDrawer() {
+  $('#drawer').classList.remove('on'); $('#scrim').classList.remove('on');
+  $('#drawer').setAttribute('aria-hidden','true');
+}
+$('#dclose').onclick = closeDrawer;
+$('#scrim').onclick = closeDrawer;
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeDrawer(); });
+</script>
+</body>
+</html>
